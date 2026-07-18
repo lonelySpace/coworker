@@ -1,4 +1,5 @@
-import { httpClient } from '@/shared/api/httpClient'
+import { ApiError, httpClient } from '@/shared/api/httpClient'
+import { AETHER_API_ORIGIN, TOKEN_STORAGE_KEY } from '@/shared/config/env'
 import type {
   AttachmentSummary,
   ItemsResponse,
@@ -59,4 +60,29 @@ export function uploadAttachment(agentId: string, sessionId: string, file: File)
       body: form,
     },
   )
+}
+
+/** 拉取附件原始字节（预览/下载）；需 Bearer，不能直接用 img src。 */
+export async function fetchAttachmentContent(
+  agentId: string,
+  sessionId: string,
+  attachmentId: string,
+): Promise<Blob> {
+  const path = `/api/agents/${encodeURIComponent(agentId)}/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(attachmentId)}/content`
+  const headers = new Headers({ Accept: '*/*' })
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY)
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+  const response = await fetch(`${AETHER_API_ORIGIN}${path}`, { headers })
+  if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY)
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login')
+      }
+    }
+    throw new ApiError(response.status, `附件加载失败 (${response.status})`)
+  }
+  return response.blob()
 }

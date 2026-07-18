@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAgents } from '@/features/agent'
 import { ChatPanel, coalesceToolMessages, useChatStream } from '@/features/chat-workbench'
+import { splitUserMessageContent } from '@/features/chat-workbench/model/messageAttachments'
 import { createSession, fetchMessages } from '@/features/conversation-list'
 import { WorkbenchShell } from '@/features/workbench-shell'
 
@@ -74,6 +75,15 @@ export function WorkbenchPage() {
               : m.role === 'system'
                 ? ('system' as const)
                 : ('assistant' as const)
+        if (role === 'user') {
+          const { text, attachments } = splitUserMessageContent(m.content || '')
+          return {
+            key: String(m.id),
+            role,
+            content: text,
+            attachments: attachments.length > 0 ? attachments : undefined,
+          }
+        }
         return {
           key: String(m.id),
           role,

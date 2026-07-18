@@ -3,6 +3,7 @@ import {
   finalizeRunningTools,
   upsertToolMessage,
 } from '@/features/chat-workbench/components/ToolCallMessage'
+import type { MessageAttachment } from '@/features/chat-workbench/model/messageAttachments'
 import { cancelChat } from '@/features/conversation-list'
 import { streamAetherChat } from '@/shared/api/aetherStream'
 
@@ -11,6 +12,8 @@ export type UiMessage = {
   role: 'user' | 'assistant' | 'system' | 'tool'
   content: string
   loading?: boolean
+  /** 用户消息附件（展示用；请求体只传 id） */
+  attachments?: MessageAttachment[]
 }
 
 export type SendOptions = {
@@ -19,7 +22,8 @@ export type SendOptions = {
   mcp?: Record<string, unknown>
   /** 本轮 peer agent id 白名单 */
   subagents?: string[]
-  attachments?: string[]
+  /** 本轮附件元数据；stream 只提交 id */
+  attachments?: MessageAttachment[]
   /** 刚创建会话时路由可能尚未更新，允许显式传入 */
   sessionId?: string
 }
@@ -80,11 +84,15 @@ export function useChatStream({ agentId, sessionId, onSessionId, onFinished }: U
       }
       const userKey = `user-${Date.now()}`
       const assistantKey = `assistant-${Date.now()}`
-      const attachNote =
-        attachments && attachments.length > 0 ? `\n[附件 ${attachments.length} 个]` : ''
+      const attachmentIds = attachments?.map((a) => a.id).filter(Boolean) ?? []
       setMessages((prev) => [
         ...prev,
-        { key: userKey, role: 'user', content: content + attachNote },
+        {
+          key: userKey,
+          role: 'user',
+          content,
+          attachments: attachments && attachments.length > 0 ? attachments : undefined,
+        },
         { key: assistantKey, role: 'assistant', content: '', loading: true },
       ])
       setStreaming(true)
@@ -101,7 +109,7 @@ export function useChatStream({ agentId, sessionId, onSessionId, onFinished }: U
             skills: skills && skills.length > 0 ? skills : undefined,
             mcp: mcp && Object.keys(mcp).length > 0 ? mcp : undefined,
             subagents: subagents && subagents.length > 0 ? subagents : undefined,
-            attachments: attachments && attachments.length > 0 ? attachments : undefined,
+            attachments: attachmentIds.length > 0 ? attachmentIds : undefined,
           },
           {
             signal: controller.signal,

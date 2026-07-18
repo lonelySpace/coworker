@@ -1,7 +1,6 @@
 import {
   AppstoreOutlined,
   DatabaseOutlined,
-  RobotOutlined,
   TeamOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
@@ -11,17 +10,21 @@ import { App, Button, Flex, Select, Space, Tag, theme, Upload } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchAgents } from '@/features/agent'
 import { AssistantMarkdown } from '@/features/chat-workbench/components/AssistantMarkdown'
+import { MessageAttachments } from '@/features/chat-workbench/components/MessageAttachments'
 import {
   groupAdjacentToolMessages,
   ToolCallGroup,
 } from '@/features/chat-workbench/components/ToolCallGroup'
 import { placeToolsAfterAssistant } from '@/features/chat-workbench/components/ToolCallMessage'
 import type { SendOptions, UiMessage } from '@/features/chat-workbench/hooks/useChatStream'
+import { revokeLocalPreviewUrl } from '@/features/chat-workbench/model/attachmentPreviewCache'
+import type { MessageAttachment } from '@/features/chat-workbench/model/messageAttachments'
 import { uploadAttachment } from '@/features/conversation-list'
 import { buildMcpChatPayload, fetchInstalledMcp } from '@/features/knowledge-mcp'
 import { fetchPeerAgents } from '@/features/orchestration'
 import { fetchAgentSkills } from '@/features/skill-store/api/skillApi'
 import type { AttachmentSummary } from '@/shared/api/types'
+import { BrandMark } from '@/shared/ui/BrandMark'
 
 const SUGGESTIONS = [
   { key: '1', description: '帮我写一份简洁的会议纪要模板' },
@@ -30,10 +33,7 @@ const SUGGESTIONS = [
   { key: '4', description: '帮我拆解一个需求，并列出验收标准' },
 ]
 
-type PendingFile = {
-  id: string
-  name: string
-}
+type PendingFile = MessageAttachment
 
 type ChatPanelProps = {
   agentId: string
@@ -153,13 +153,12 @@ export function ChatPanel({
 
   const handleSend = (value: string) => {
     if (!value?.trim()) return
-    const attachmentIds = pendingFiles.map((f) => f.id)
     const mcp = buildMcpChatPayload(selectedMcpKeys, mcpQuery.data?.items ?? [])
     onSend(value, {
       skills: selectedSkills.length > 0 ? selectedSkills : undefined,
       mcp,
       subagents: selectedSubagents.length > 0 ? selectedSubagents : undefined,
-      attachments: attachmentIds.length > 0 ? attachmentIds : undefined,
+      attachments: pendingFiles.length > 0 ? pendingFiles : undefined,
       sessionId: effectiveSessionId,
     })
     setPendingFiles([])
@@ -172,7 +171,19 @@ export function ChatPanel({
       const sid = effectiveSessionId || (await onEnsureSession())
       setLocalSessionId(sid)
       const uploaded: AttachmentSummary = await uploadAttachment(agentId, sid, file)
-      setPendingFiles((prev) => [...prev, { id: uploaded.id, name: uploaded.originalName }])
+      const localPreviewUrl = file.type.startsWith('image/')
+        ? URL.createObjectURL(file)
+        : undefined
+      setPendingFiles((prev) => [
+        ...prev,
+        {
+          id: uploaded.id,
+          name: uploaded.originalName,
+          contentType: uploaded.contentType || file.type || undefined,
+          sizeBytes: uploaded.sizeBytes,
+          localPreviewUrl,
+        },
+      ])
       message.success(`已上传 ${uploaded.originalName}`)
     } catch (err) {
       message.error(err instanceof Error ? err.message : '上传失败')
@@ -188,22 +199,7 @@ export function ChatPanel({
         {empty ? (
           <Flex vertical align="center" gap={24} style={{ marginTop: 56 }}>
             <Welcome
-              icon={
-                <div
-                  style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: 16,
-                    display: 'grid',
-                    placeItems: 'center',
-                    background: 'linear-gradient(135deg,#4f8cff,#7a5cff)',
-                    color: '#fff',
-                    fontSize: 28,
-                  }}
-                >
-                  <RobotOutlined />
-                </div>
-              }
+              icon={<BrandMark size={56} />}
               title="你好，我是你的 Coworker"
               description="描述任务即可，也可上传文件或选择技能"
               styles={{
@@ -255,6 +251,24 @@ export function ChatPanel({
                     key={m.key}
                     placement="end"
                     content={m.content}
+                    contentRender={(content) => {
+                      const text = typeof content === 'string' ? content : ''
+                      return (
+                        <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {text}
+                          {m.attachments?.length ? (
+                            <div style={{ marginTop: text ? 8 : 0 }}>
+                              <MessageAttachments
+                                items={m.attachments}
+                                agentId={agentId}
+                                sessionId={effectiveSessionId}
+                                tone="user"
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    }}
                     // 对齐 Bubble.List：满宽 + 左侧留白，避免 shrink-to-fit 把短句挤换行
                     style={{ width: '100%', alignSelf: 'stretch', boxSizing: 'border-box' }}
                     styles={{
@@ -341,7 +355,10 @@ export function ChatPanel({
               <Tag
                 key={file.id}
                 closable
-                onClose={() => setPendingFiles((prev) => prev.filter((f) => f.id !== file.id))}
+                onClose={() => {
+                  revokeLocalPreviewUrl(file.localPreviewUrl)
+                  setPendingFiles((prev) => prev.filter((f) => f.id !== file.id))
+                }}
               >
                 {file.name}
               </Tag>

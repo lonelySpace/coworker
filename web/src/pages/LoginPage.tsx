@@ -2,6 +2,7 @@ import { App, Button, Card, Form, Input, Typography } from 'antd'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth'
 import { ApiError } from '@/shared/api/httpClient'
+import { BrandMark } from '@/shared/ui/BrandMark'
 
 type LoginForm = {
   userId: string
@@ -36,9 +37,12 @@ export function LoginPage() {
       }}
     >
       <Card style={{ width: 400, boxShadow: '0 12px 40px rgba(40,70,140,0.08)' }}>
-        <Typography.Title level={3} style={{ marginTop: 0 }}>
-          登录 AI 智能平台
-        </Typography.Title>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <BrandMark size={36} />
+          <Typography.Title level={3} style={{ margin: 0 }}>
+            登录 AI 智能平台
+          </Typography.Title>
+        </div>
         <Typography.Paragraph type="secondary">
           使用 Aether 用户标识登录（对接 `POST /api/auth/token`）。
         </Typography.Paragraph>

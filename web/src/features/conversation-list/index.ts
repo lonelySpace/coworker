@@ -8,4 +8,5 @@ export {
   resetSession,
   deleteSession,
   uploadAttachment,
+  fetchAttachmentContent,
 } from '@/features/conversation-list/api/sessionApi'

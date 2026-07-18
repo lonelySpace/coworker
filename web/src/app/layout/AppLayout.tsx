@@ -3,6 +3,7 @@ import { Avatar, Button, Flex, Layout, Menu, Select, Space, Typography } from 'a
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth'
 import { useAgents } from '@/features/agent'
+import { BrandMark } from '@/shared/ui/BrandMark'
 
 const { Header, Content } = Layout
 
@@ -38,21 +39,7 @@ export function AppLayout() {
         }}
       >
         <Flex align="center" gap={10} style={{ minWidth: 180 }}>
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              background: 'linear-gradient(135deg,#4f8cff,#7a5cff)',
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 12,
-              fontWeight: 700,
-            }}
-          >
-            AI
-          </div>
+          <BrandMark size={28} />
           <Typography.Text strong>AI 智能平台</Typography.Text>
         </Flex>
 

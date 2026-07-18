@@ -1,0 +1,18 @@
+services:
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # 空 = 浏览器走同域 /api（推荐）
+        VITE_AETHER_ORIGIN: ""
+    image: coworker-web:latest
+    container_name: coworker-web
+    ports:
+      - "${COWORKER_PORT:-8080}:80"
+    environment:
+      # Nginx 反代目标（host:port）。宿主机 Aether 用 host.docker.internal
+      AETHER_UPSTREAM: ${AETHER_UPSTREAM:-host.docker.internal:8090}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
