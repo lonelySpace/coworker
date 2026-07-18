@@ -1,0 +1,83 @@
+---
+description: React 项目代码架构——Feature-based 目录、依赖方向与模块边界
+globs: "**/*.{tsx,jsx,ts,js}"
+alwaysApply: false
+---
+
+# React 代码架构规范
+
+采用主流 **Feature-based（按业务功能竖切）** 架构。新增代码必须落入正确分层，禁止把业务逻辑堆进全局 `components/` / `utils/`。
+
+## 1. 目录结构（默认）
+
+```text
+src/
+  app/                 # 应用壳：入口、全局 Provider、布局、路由注册
+  pages/               # 页面组装（薄）；Next.js App Router 可省略，改用 app/ 路由段
+  features/            # 业务功能（核心）
+    <feature-name>/
+      api/             # 该功能的请求与 DTO 映射
+      components/      # 仅本功能使用的 UI
+      hooks/           # 本功能逻辑与状态
+      model/           # 类型、schema、常量、领域规则
+      index.ts         # 对外公共 API（唯一推荐出口）
+  entities/            # 可选：跨 feature 复用的领域实体（如 user、org）
+  shared/              # 与具体业务无关的基建
+    ui/                # 通用设计系统组件
+    api/               # HTTP client、错误处理、拦截器
+    lib/               # 纯函数工具
+    hooks/             # 通用 hooks
+    config/            # 环境与配置
+```
+
+- Feature / entity 目录名用 **kebab-case**（如 `digital-employee`）。
+- 小项目可暂不建 `entities/`，但不得因此把跨功能领域模型塞进 `shared/`。
+
+## 2. 依赖方向（硬约束）
+
+```text
+app / pages  →  features  →  entities  →  shared
+```
+
+- **允许**：上层依赖下层。
+- **禁止**：`shared` 依赖 `features` / `entities`；`entities` 依赖 `features`；feature 之间深层互相引用内部文件。
+- Feature 间协作：优先通过 **页面组装**、**事件/回调**、或抽取到 `entities` / `shared`；确需复用时只从对方的 `index.ts` 导入。
+
+## 3. 模块边界
+
+| 层级 | 放什么 | 不放什么 |
+| --- | --- | --- |
+| `pages` / 路由 | 拼装 feature 组件、读路由参数 | 复杂业务逻辑、直接调后端细节 |
+| `features/*` | 某业务的 UI + 接口 + 状态 | 其他业务的私有组件 |
+| `entities/*` | 跨功能实体模型与基础操作 | 页面级流程、路由 |
+| `shared/*` | 无业务含义的通用能力 | 出现「员工 / 会话 / 权限」等业务词的逻辑 |
+
+- 外部模块引用某 feature 时：**只从** `features/<name>/index.ts` 导入。
+- `index.ts` 仅导出稳定公共 API；内部文件结构可自由调整。
+
+## 4. 页面要薄
+
+```tsx
+// ✅ pages 只做组装
+export function EmployeePage() {
+  return <EmployeePanel />; // 来自 features/employee
+}
+
+// ❌ 页面内堆积请求、大量 useState、业务分支
+```
+
+## 5. 状态与数据归属
+
+- **服务端数据**：放在对应 feature 的 `api/` + hooks（如 React Query），不要散落在随机组件里。
+- **仅本功能 UI 状态**：留在该 feature 内。
+- **跨树全局客户端状态**：谨慎新增；确需时集中在 `app` 或明确的 store 模块，并写清生命周期。
+- **可派生数据**：不要存进全局 store。
+
+## 6. 落地检查（改代码前自问）
+
+1. 这段代码属于哪个 **feature**？有没有错误放进 `shared`？
+2. import 是否违反依赖方向？
+3. 是否从 feature 的 `index.ts` 导出/导入，而不是穿透内部路径？
+4. 页面是否仍然保持「薄组装」？
+
+违反上述约束时：先调整归属与导出，再写业务逻辑。

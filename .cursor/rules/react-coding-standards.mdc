@@ -1,0 +1,91 @@
+---
+description: 主流 React/TypeScript 编码规范（组件、Hooks、状态、性能与可维护性）
+globs: "**/*.{tsx,jsx,ts,js}"
+alwaysApply: false
+---
+
+# React 编码规范
+
+适用于本仓库前端。默认技术栈：**React 18+ + TypeScript + 函数组件 + Hooks**。
+
+## 1. 组件
+
+- 只用函数组件，禁止 class 组件（除非对接遗留库）。
+- 一个文件一个导出组件；文件名与组件名一致，使用 PascalCase（如 `UserCard.tsx`）。
+- Props 用 `type` 或 `interface` 显式声明；避免 `any`；可选 props 给合理默认值。
+- 组件保持「展示 + 少量交互」；复杂逻辑抽到自定义 Hook 或 service。
+- 优先组合（composition）而非过深继承或巨型 props。
+
+```tsx
+// ✅
+type UserCardProps = {
+  name: string;
+  onSelect?: (id: string) => void;
+};
+
+export function UserCard({ name, onSelect }: UserCardProps) {
+  return <button type="button" onClick={() => onSelect?.(name)}>{name}</button>;
+}
+```
+
+## 2. Hooks
+
+- 遵守 Hooks 规则：仅在组件/自定义 Hook 顶层调用，不在条件/循环中调用。
+- 自定义 Hook 以 `use` 开头，只返回必要的状态与方法。
+- `useEffect` 必须写清依赖；有清理逻辑时返回 cleanup（订阅、定时器、AbortController）。
+- 能在渲染期派生的数据不要放进 effect；effect 用于同步外部系统。
+- 若项目启用 React Compiler：默认不要手写 `useMemo` / `useCallback`；仅在 Profiler 证明有瓶颈或库要求稳定引用时再加。
+- 合适场景优先使用：`useEffectEvent`、`startTransition`、`useDeferredValue`。
+
+```tsx
+// ❌ 用 effect 同步可由 props/state 派生的值
+useEffect(() => setFullName(`${first} ${last}`), [first, last]);
+
+// ✅
+const fullName = `${first} ${last}`;
+```
+
+## 3. 状态与数据
+
+- 状态最小化：能派生就不存；避免镜像 props 到 state。
+- 局部 UI 状态用 `useState` / `useReducer`；跨页/跨树共享用 Context 或项目约定的状态库（勿滥用全局 store）。
+- 服务端数据与客户端状态分离；请求需支持取消/忽略过期响应，避免竞态。
+- 列表渲染必须提供稳定且唯一的 `key`（禁止用随机数；慎用 index）。
+
+## 4. 事件与副作用
+
+- 事件处理函数命名：`handle` 前缀（如 `handleSubmit`）；传给子组件的回调用 `on` 前缀（如 `onSubmit`）。
+- 异步事件里注意错误处理与 loading/disabled，防止重复提交。
+- 不要在渲染路径里产生副作用（网络请求、写 localStorage、随意 `setState`）。
+
+## 5. 样式与结构
+
+- 样式方案与仓库现有选择保持一致（CSS Modules / Tailwind / CSS-in-JS 等），不混用多种体系。
+- 组件目录就近放置：组件、样式、测试、子组件放在一起。
+- 条件渲染用清晰的提前返回或逻辑与运算；避免难读的深层三元嵌套。
+
+## 6. TypeScript
+
+- 开启严格类型思维：公共组件 Props、API 响应、表单值都要有类型。
+- 事件类型用 React 提供的类型（如 `React.ChangeEvent<HTMLInputElement>`）。
+- 禁止无必要的 `as` 断言；联合类型用收窄而非强转。
+
+## 7. 可访问性与安全
+
+- 交互元素使用语义化标签（`button` / `a` / `label`）；图标按钮提供 `aria-label`。
+- 图片提供有意义的 `alt`（装饰图可空字符串）。
+- 禁止 `dangerouslySetInnerHTML`，除非已做可信来源 + 消毒。
+- 用户生成内容展示前注意 XSS。
+
+## 8. 质量门槛
+
+- 提交前保证类型检查与 lint 通过；不为了过检而 `@ts-ignore` / `eslint-disable` 大面积屏蔽。
+- 关键路径与复杂 Hook 逻辑补充测试（组件测试或 Hook 测试按项目约定）。
+- 改动保持小而清晰；不做需求外的重构与依赖升级。
+
+## 9. 反模式（禁止）
+
+- 在组件体内定义子组件（导致每次渲染重置 state）。
+- 无依赖或错误依赖的 `useEffect`「补丁式编程」。
+- 巨型上帝组件（数百行状态 + UI + 请求混写）。
+- 为「提前优化」到处包 `React.memo` / `useMemo` / `useCallback`。
